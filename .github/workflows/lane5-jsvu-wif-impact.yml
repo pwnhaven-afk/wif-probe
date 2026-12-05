@@ -34,7 +34,7 @@ jobs:
           head -c 900 /tmp/repo.json; echo
           echo "--- AR jsvu testIamPermissions ---"
           curl -s -o /tmp/tip.json -w "http=%{http_code}\n" -X POST -H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json" \
-            -d '{"permissions":["artifactregistry.repositories.get","artifactregistry.repositories.uploadArtifacts","artifactregistry.repositories.downloadArtifacts","artifactregistry.packages.list","artifactregistry.packages.get","artifactregistry.versions.create","artifactregistry.tags.create","artifactregistry.versions.delete"]}' \
+            -d '{"permissions":["artifactregistry.repositories.get","artifactregistry.repositories.uploadArtifacts","artifactregistry.repositories.downloadArtifacts","artifactregistry.packages.list","artifactregistry.packages.get","artifactregistry.tags.create"]}' \
             "https://artifactregistry.googleapis.com/v1/projects/oss-exit-gate-prod/locations/us/repositories/jsvu--npm:testIamPermissions"
           head -c 1200 /tmp/tip.json; echo
           echo "--- npm metadata read jsvu ---"

